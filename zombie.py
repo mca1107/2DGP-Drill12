@@ -66,12 +66,6 @@ class Zombie:
         if group == 'zombie:ball':
             self.ball_count += 1
 
-    def set_target_location(self, x=None, y=None):
-        if x is None or y is None:
-            raise ValueError('목적지 좌표가 주어지지 않았습니다.')
-        self.tx, self.ty = x, y
-        return BehaviorTree.SUCCESS # 목적지 좌표 설정 임무 완료
-
     def distance_less_than(self, x1, y1, x2, y2, r):
         distance2 = (x1 - x2) ** 2 + (y1 - y2) ** 2
         return distance2 < (PIXEL_PER_METER * r) ** 2
@@ -109,13 +103,37 @@ class Zombie:
             return BehaviorTree.RUNNING # 아직 도착하지 않음
 
     def opposite_move_to_boy(self):
-        pass
+        self.state = 'Walk'
+        dx = self.x - common.boy.x
+        dy = self.y - common.boy.y
+        dist = math.hypot(dx, dy)
+        if dist == 0:
+            angle = random.random() * 2 * math.pi
+            nx, ny = math.cos(angle), math.sin(angle)
+        else:
+            nx, ny = dx / dist, dy / dist
+        away_pixels = PIXEL_PER_METER * 7
+        self.tx = int(self.x + nx * away_pixels)
+        self.ty = int(self.y + ny * away_pixels)
+        self.tx = max(100, min(1180, self.tx))
+        self.ty = max(100, min(924, self.ty))
+        self.move_little_to(self.tx, self.ty)
+        if self.distance_less_than(self.x, self.y, common.boy.x, common.boy.y, 7): # 좀비가 소년에게 벗어났는지 검사
+            return BehaviorTree.RUNNING # 아직 벗어나지 않음
+        else:
+            return BehaviorTree.SUCCESS # 벗어남
 
     def if_more_ball_than_boy(self):
-        pass
+        if self.ball_count >= common.boy.ball_count:
+            return BehaviorTree.SUCCESS
+        else:
+            return BehaviorTree.FAIL
 
     def if_less_ball_than_boy(self):
-        pass
+        if self.ball_count < common.boy.ball_count:
+            return BehaviorTree.SUCCESS
+        else:
+            return BehaviorTree.FAIL
 
     def build_behavior_tree(self):
         a1 = Action("소년 위치로 이동하기", self.move_to_boy)
