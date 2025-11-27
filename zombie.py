@@ -12,12 +12,10 @@ RUN_SPEED_KMPH = 10.0  # Km / Hour
 RUN_SPEED_MPM = (RUN_SPEED_KMPH * 1000.0 / 60.0)
 RUN_SPEED_MPS = (RUN_SPEED_MPM / 60.0)
 RUN_SPEED_PPS = (RUN_SPEED_MPS * PIXEL_PER_METER)
-
 # zombie Action Speed
 TIME_PER_ACTION = 0.5
 ACTION_PER_TIME = 1.0 / TIME_PER_ACTION
 FRAMES_PER_ACTION = 10.0
-
 animation_names = ['Walk', 'Idle']
 
 class Zombie:
@@ -40,12 +38,7 @@ class Zombie:
         self.frame = random.randint(0, 9)
         self.state = 'Idle'
         self.ball_count = 0
-
         self.tx, self.ty = 1000, 1000
-
-        self.patrol_points = [(43, 274), (1118, 274), (1050, 494), (575, 804), (235, 991), (575, 804), (1050, 494), (1118, 274)]
-        self.loc_no = 0
-
         self.build_behavior_tree()
 
     def get_bb(self):
@@ -115,28 +108,30 @@ class Zombie:
         else:
             return BehaviorTree.RUNNING # 아직 도착하지 않음
 
-    def get_patrol_location(self):
-        self.tx, self.ty = self.patrol_points[self.loc_no]
-        self.loc_no = (self.loc_no + 1) % len(self.patrol_points)
-        return BehaviorTree.SUCCESS
+    def opposite_move_to_boy(self):
+        pass
+
+    def if_more_ball_than_boy(self):
+        pass
+
+    def if_less_ball_than_boy(self):
+        pass
 
     def build_behavior_tree(self):
-        a1 = Action("목적지를 설정", self.set_target_location, 800, 800)
-        a2 = Action("목적지로 이동", self.move_to)
-        root = move_to_target_location = Sequence("지정된 목적지로 이동", a1, a2)
+        a1 = Action("소년 위치로 이동하기", self.move_to_boy)
+        a2 = Action("소년 반대 위치로 이동하기", self.opposite_move_to_boy)
+        a3 = Action("랜덤 위치를 설정하기", self.set_random_location)
+        a4 = Action("지정 위치로 이동하기", self.move_to)
 
-        a3 = Action("랜덤 위치를 설정", self.set_random_location)
-        root = wander = Sequence("랜덤 위치로 이동", a3, a2)
+        c1 = Condition("소년보다 공이 많은가?", self.if_more_ball_than_boy)
+        c2 = Condition("소년보다 공이 적은가?", self.if_less_ball_than_boy)
+        c3 = Condition('소년이 근처에 있는가', self.if_boy_nearby, 7)
 
-        c1 = Condition('소년이 근처에 있는가', self.if_boy_nearby, 7)
-        a4 = Action('소년 추적', self.move_to_boy)
-        root = chase_boy_if_nearby = Sequence('소년이 근처에 있으면 추적', c1, a4)
-
-        root = chase_or_wander = Selector('추적 아니면 배회', chase_boy_if_nearby, wander)
-
-        a5 = Action('디음 순찰 위치 획득', self.get_patrol_location)
-        root = patrol = Sequence('순찰', a5, a2)
-
-        root = chase_or_patrol = Selector('추적 아니면 순찰', chase_boy_if_nearby, patrol)
+        chase_boy_if_more_ball = Sequence("소년보다 공이 많으면 추적", c1, a1)
+        running_away_if_less_ball = Sequence("소년보다 공이 적으면 도망", c2, a2)
+        chase_or_running = Selector("추적 또는 도망", chase_boy_if_more_ball, running_away_if_less_ball)
+        detecting_boy_if_nearby = Sequence("소년이 근처에 있으면 감지", c3, chase_or_running)
+        wander_if_far = Sequence("소년이 근처에 없으면 배회", a3, a4)
+        root = detecting_or_wander = Selector("감지 또는 배회", detecting_boy_if_nearby, wander_if_far)
 
         self.bt = BehaviorTree(root)
